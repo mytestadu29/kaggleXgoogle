@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BigQuery Release Notes Monitor & Share Dashboard</title>
+    <meta name="description" content="Monitor BigQuery release notes, search and filter releases, send email alerts, or tweet/X about updates directly.">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+
+    <!-- Header Section -->
+    <header>
+        <div class="logo-section">
+            <div class="logo-icon">BQ</div>
+            <div class="logo-text">
+                <h1>BigQuery Release Notes</h1>
+                <p>Monitor & Share Dashboard</p>
+            </div>
+        </div>
+        
+        <div class="actions-section">
+            <!-- Refresh Button -->
+            <button id="refresh-btn" class="btn btn-secondary" style="width: auto; padding: 0.5rem 1rem;">
+                <svg xmlns="http://www.w3.org/2000/svg" style="width:16px;height:16px" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 1121.21 8H17" />
+                </svg>
+                <span>Refresh</span>
+            </button>
+            
+            <!-- Settings Button -->
+            <button id="open-settings-btn" class="btn btn-secondary" style="width: auto; padding: 0.5rem 1rem;">
+                <svg xmlns="http://www.w3.org/2000/svg" style="width:16px;height:16px" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                </svg>
+                <span>Config</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- Main Container -->
+    <div class="app-container">
+        <!-- Main Dashboard Column -->
+        <main class="main-panel">
+            
+            <!-- Warning/Error Banner -->
+            <div id="warning-banner" class="warning-banner" style="display: none;">
+                <svg xmlns="http://www.w3.org/2000/svg" style="width: 20px; height: 20px; flex-shrink: 0;" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                </svg>
+                <span id="warning-text">Warning notification message.</span>
+            </div>
+
+            <!-- Toolbar (Search & Filter) -->
+            <div class="toolbar">
+                <div class="search-filter-group">
+                    <div class="search-box">
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                        </svg>
+                        <input type="text" id="search-input" placeholder="Search updates by keyword, category, or date...">
+                    </div>
+                    
+                    <div class="filter-pills">
+                        <button class="filter-pill active" data-category="all">All</button>
+                        <button class="filter-pill" data-category="feature">Features</button>
+                        <button class="filter-pill" data-category="change">Changes</button>
+                        <button class="filter-pill" data-category="deprecation">Deprecations</button>
+                        <button class="filter-pill" data-category="update">Updates</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Release Notes List -->
+            <div id="notes-container" class="notes-container">
+                <!-- Injected dynamically -->
+            </div>
+        </main>
+
+        <!-- Sidebar Column -->
+        <aside class="sidebar">
+            <!-- Share Panel Widget (Tabbed Email / Twitter) -->
+            <div class="sidebar-widget">
+                <div class="tabs-header">
+                    <button class="tab-btn active" data-tab="tab-email">
+                        <span>📧 Email Alert</span>
+                    </button>
+                    <button class="tab-btn" data-tab="tab-twitter">
+                        <span>🐦 X / Twitter Post</span>
+                    </button>
+                </div>
+                
+                <div class="action-box">
+                    <p id="action-count-text" class="action-count-text">Select an update card to share</p>
+                    
+                    <!-- Email Tab Content -->
+                    <div id="tab-email" class="tab-content active" style="text-align: left; width: 100%;">
+                        <div class="form-group">
+                            <label for="email-recipient">Recipient Email</label>
+                            <input type="email" id="email-recipient" class="form-control" placeholder="enter recipient email...">
+                        </div>
+                        
+                        <button id="send-email-btn" class="btn" disabled>
+                            <svg xmlns="http://www.w3.org/2000/svg" style="width:18px;height:18px" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+                            </svg>
+                            <span>Email Selected Update</span>
+                        </button>
+                    </div>
+                    
+                    <!-- Twitter Tab Content -->
+                    <div id="tab-twitter" class="tab-content" style="text-align: left; width: 100%;">
+                        <div class="form-group">
+                            <label for="tweet-textarea">Post Text</label>
+                            <textarea id="tweet-textarea" class="form-control" rows="5" style="resize: none;" placeholder="Select a card to auto-generate draft..."></textarea>
+                            <div id="tweet-char-count" class="char-counter">0 / 280</div>
+                        </div>
+                        
+                        <div style="display: flex; gap: 0.5rem; width: 100%;">
+                            <!-- Actual share intent -->
+                            <button id="share-twitter-btn" class="btn btn-twitter" style="flex: 1; padding: 0.6rem 0.5rem; font-size: 0.85rem;" disabled>
+                                <svg xmlns="http://www.w3.org/2000/svg" style="width:16px;height:16px" fill="currentColor" viewBox="0 0 24 24">
+                                    <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/>
+                                </svg>
+                                <span>Tweet Draft</span>
+                            </button>
+                            
+                            <!-- Simulation logging -->
+                            <button id="simulate-twitter-btn" class="btn btn-secondary" style="flex: 1; padding: 0.6rem 0.5rem; font-size: 0.85rem;" disabled>
+                                <span>Simulate</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Sent Logs Widget (Tabbed Email History / Twitter Simulated Feed) -->
+            <div class="sidebar-widget">
+                <div class="tabs-header" style="justify-content: space-between; align-items: center; border-bottom: none; margin-bottom: 0;">
+                    <div style="display: flex; gap: 0.25rem;">
+                        <button class="tab-btn active" data-tab="history-email" style="padding: 0.25rem 0.5rem; font-size: 0.75rem;">📧 Mailbox</button>
+                        <button class="tab-btn" data-tab="history-tweets" style="padding: 0.25rem 0.5rem; font-size: 0.75rem;">🐦 Tweet Feed</button>
+                    </div>
+                    <button id="clear-history-btn" class="btn btn-secondary" style="width: auto; padding: 0.15rem 0.4rem; font-size: 0.7rem; border-color: transparent;">
+                        Clear
+                    </button>
+                </div>
+                
+                <div style="border-top: 1px solid var(--border-color); margin-top: 0.5rem; padding-top: 0.75rem;">
+                    <!-- Email History -->
+                    <div id="history-email" class="tab-content active">
+                        <div id="email-history" class="sent-emails-list">
+                            <!-- Injected dynamically -->
+                        </div>
+                    </div>
+                    
+                    <!-- Tweet Feed History -->
+                    <div id="history-tweets" class="tab-content">
+                        <div id="tweet-history" class="sent-emails-list">
+                            <!-- Injected dynamically -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </aside>
+    </div>
+
+    <!-- Configuration Settings Modal -->
+    <div id="settings-modal" class="modal-overlay">
+        <div class="modal-container">
+            <div class="modal-header">
+                <h3 class="modal-title">Mail & SMTP Configuration</h3>
+                <button id="close-settings-btn" class="modal-close">
+                    <svg xmlns="http://www.w3.org/2000/svg" style="width:20px;height:20px" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                </button>
+            </div>
+            <div class="modal-body">
+                <form id="settings-form">
+                    <div style="display: flex; align-items: center; justify-content: space-between; background-color: var(--bg-primary); padding: 0.75rem 1rem; border-radius: 8px; border: 1px solid var(--border-color); margin-bottom: 1.5rem;">
+                        <div>
+                            <strong style="display: block; font-size: 0.9rem;">Email Simulation Mode</strong>
+                            <span style="color: var(--text-secondary); font-size: 0.75rem;">Bypass SMTP server and log sent emails locally.</span>
+                        </div>
+                        <label class="switch" style="position: relative; display: inline-block; width: 44px; height: 24px;">
+                            <input type="checkbox" id="simulation-mode" checked style="opacity: 0; width: 0; height: 0;">
+                            <span class="slider" style="position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: var(--border-color); transition: .3s; border-radius: 24px;"></span>
+                        </label>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="smtp-server">SMTP Server</label>
+                        <input type="text" id="smtp-server" class="form-control" placeholder="e.g., smtp.gmail.com">
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="smtp-port">SMTP Port</label>
+                        <input type="number" id="smtp-port" class="form-control" placeholder="e.g., 587">
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="smtp-username">SMTP Username / Email</label>
+                        <input type="text" id="smtp-username" class="form-control" placeholder="e.g., user@gmail.com">
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="smtp-password">SMTP Password</label>
+                        <input type="password" id="smtp-password" class="form-control" placeholder="********">
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="sender-email">Sender Email (From)</label>
+                        <input type="email" id="sender-email" class="form-control" placeholder="e.g., billing@mycompany.com">
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="recipient-email">Default Destination Email (To)</label>
+                        <input type="email" id="recipient-email" class="form-control" placeholder="e.g., alert@mycompany.com">
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button id="cancel-settings-btn" class="btn btn-secondary" style="width: auto;">Cancel</button>
+                <button id="save-settings-btn" class="btn" style="width: auto;">Save Configuration</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Email Envelope Simulator Modal -->
+    <div id="sim-modal" class="modal-overlay">
+        <div class="modal-container" style="max-width: 700px;">
+            <div class="modal-header">
+                <h3 class="modal-title">Sent Email Preview</h3>
+                <button id="close-sim-btn" class="modal-close">
+                    <svg xmlns="http://www.w3.org/2000/svg" style="width:20px;height:20px" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                </button>
+            </div>
+            <div class="modal-body">
+                <div class="email-preview-container">
+                    <div class="email-preview-header">
+                        <div class="email-preview-row">
+                            <span class="email-preview-label">From:</span>
+                            <span id="sim-from" style="font-weight: 500;"></span>
+                        </div>
+                        <div class="email-preview-row">
+                            <span class="email-preview-label">To:</span>
+                            <span id="sim-to" style="font-weight: 500;"></span>
+                        </div>
+                        <div class="email-preview-row">
+                            <span class="email-preview-label">Subject:</span>
+                            <span id="sim-subject" style="font-weight: 600; color: #1e293b;"></span>
+                        </div>
+                    </div>
+                    <div id="sim-body" class="email-preview-body">
+                        <!-- Content rendered here -->
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button id="ok-sim-btn" class="btn" style="width: auto; padding: 0.5rem 1.5rem;">Done</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notifications -->
+    <div class="toast-container">
+        <div id="toast" class="toast">
+            <div class="toast-icon">
+                <svg xmlns="http://www.w3.org/2000/svg" style="width:24px;height:24px" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+            </div>
+            <div class="toast-content">
+                <div id="toast-title" class="toast-title">Notification</div>
+                <div id="toast-msg" class="toast-message">Description text.</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Switch Slider Styling -->
+    <style>
+        .switch input:checked + .slider {
+            background-color: var(--accent-blue);
+        }
+        .switch input:checked + .slider:before {
+            transform: translateX(20px);
+        }
+        .slider:before {
+            position: absolute;
+            content: "";
+            height: 16px;
+            width: 16px;
+            left: 4px;
+            bottom: 4px;
+            background-color: white;
+            transition: .3s;
+            border-radius: 50%;
+        }
+    </style>
+
+    <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>

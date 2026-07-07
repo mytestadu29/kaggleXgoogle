@@ -1,0 +1,12 @@
+# Python cache
+__pycache__/
+*.pyc
+
+# Local config & sensitive information
+config.json
+
+# Caches and logs
+release_notes_cache.json
+emails_sent.json
+tweets_sent.json
+*.log
